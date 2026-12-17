@@ -32,9 +32,7 @@ jobs:
           include(":app")
           EOF
           cat > build.gradle <<'EOF'
-          plugins {
-              id 'com.android.application' version '8.6.1' apply false
-          }
+          plugins { id 'com.android.application' version '8.6.1' apply false }
           EOF
           cat > gradle.properties <<'EOF'
           org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
@@ -49,8 +47,8 @@ jobs:
                   applicationId 'com.cheatacademy.app'
                   minSdk 23
                   targetSdk 35
-                  versionCode 2
-                  versionName '2.0'
+                  versionCode 3
+                  versionName '3.0'
               }
           }
           EOF
@@ -72,178 +70,303 @@ jobs:
           import android.app.Activity;
           import android.app.AlertDialog;
           import android.os.Bundle;
+          import android.content.SharedPreferences;
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+          import android.os.Handler;
           import android.graphics.Canvas;
           import android.graphics.Color;
           import android.graphics.Paint;
+          import android.graphics.Path;
           import android.graphics.Typeface;
-          import android.graphics.RectF;
           import android.graphics.drawable.GradientDrawable;
           import android.view.Gravity;
+          import android.view.MotionEvent;
           import android.view.View;
           import android.widget.*;
           import android.text.InputType;
           import java.util.*;
 
           public class MainActivity extends Activity {
-              final int BG=Color.rgb(12,12,15), PANEL=Color.rgb(27,27,33), RED=Color.rgb(235,45,58), WHITE=Color.WHITE, MUTED=Color.rgb(185,185,195);
+              final int BG=Color.rgb(11,11,14), PANEL=Color.rgb(27,27,33), RED=Color.rgb(238,48,62), WHITE=Color.WHITE, MUTED=Color.rgb(185,185,195), GREEN=Color.rgb(70,210,130);
               LinearLayout root, body, nav;
               int page=0;
-              final ArrayList<String> customGames=new ArrayList<>();
-              final String[] gameNames={"Minecraft","Standoff 2","Roblox","Placeholder Shooter"};
-              final String[] gameIcons={"⛏","🎯","🟥","🎮"};
-              final String[] gameDescriptions={
-                  "Учебные примеры для Minecraft: как устроены игровые объекты, координаты, сущности и визуализация в собственной тестовой сцене.",
-                  "Уроки по устройству шутера: игроки, команды, HUD, координаты на экране и отладка своей тренировочной сцены.",
-                  "Основы игровых объектов, скриптов, интерфейса и визуальных эффектов на собственных проектах.",
-                  "Разбор устройства тренировочного шутера и создание безопасных визуальных функций в своей демо-сцене."
+              SharedPreferences prefs;
+              final ArrayList<GameCourse> customGames=new ArrayList<>();
+              String practiceCode="boolean espEnabled = true;\\nboolean aimAssistEnabled = false;\\nboolean showThroughWalls = false;\\nboolean showBoxes = true;";
+              boolean practiceRunning=false;
+
+              class GameCourse {
+                  String name, icon, intro, lesson1, lesson2, lesson3;
+                  GameCourse(String n,String i,String a,String b,String c,String d){name=n;icon=i;intro=a;lesson1=b;lesson2=c;lesson3=d;}
+              }
+              final GameCourse[] games={
+                  new GameCourse("Minecraft","⛏","Курс по устройству мира Minecraft: блоки, сущности, координаты и визуализация объектов в собственной тестовой сцене.",
+                      "В Minecraft мир состоит из блоков и сущностей. Блок — часть окружения: земля, стена, сундук. Сущность — объект с поведением: игрок, моб или предмет. Чтобы показать рамку, твой учебный проект получает координаты сущности из собственной сцены.",
+                      "У каждого объекта есть координаты X, Y и Z. X и Z задают положение по горизонтали, Y — высоту. Камера переводит координаты мира в координаты экрана. Чем дальше объект, тем меньше он выглядит.",
+                      "Создай в своей тестовой сцене несколько манекенов. Получи их координаты, переведи их в экранные точки и нарисуй вокруг каждого прямоугольник. Проверь, как рамка меняется при движении камеры."),
+                  new GameCourse("Standoff 2","🎯","Курс по устройству мобильного шутера: игрок, карта, камера, HUD, стрельба и отладка собственной тренировочной сцены.",
+                      "Шутер обычно содержит игровую карту, персонажей, камеру, оружие и HUD. HUD — элементы интерфейса поверх игры: прицел, здоровье и счётчик патронов. В учебном проекте мы сделаем отдельную тренировочную сцену с ботом.",
+                      "Положение персонажа в мире и положение на экране — разные вещи. Для рисования метки на экране сначала нужно преобразовать мировые координаты через камеру. Это базовый принцип любой визуализации.",
+                      "Сделай тренировочную мишень. При нажатии на неё увеличивай счёт попаданий. Добавь рамку вокруг мишени и подпись BOT. Это безопасная модель механики шутера в собственном проекте."),
+                  new GameCourse("Roblox","🟥","Изучение игровых объектов, скриптов, интерфейса и визуальных эффектов на собственных проектах.",
+                      "В игровой сцене есть объекты, модели и скрипты. Объект может иметь положение, размер и свойства. Скрипт меняет поведение объектов по заданным правилам.",
+                      "Интерфейс игры может показывать здоровье, имя цели или подсказку. Такие элементы создаются как отдельные UI-компоненты и обновляются при изменении состояния объекта.",
+                      "Создай учебную мишень и панель состояния. Когда мишень нажата, меняй её цвет и обновляй текст на экране."),
+                  new GameCourse("Placeholder Shooter","🎮","Курс по устройству тренировочного шутера: сцена, цели, координаты, прицел и визуальные подсказки.",
+                      "Шутер состоит из сцены, игрока, целей и системы попаданий. Сначала создают простую цель, которая движется по заданной траектории, затем добавляют прицел и счётчик.",
+                      "Чтобы нарисовать рамку, храни границы объекта: левую, верхнюю, правую и нижнюю координаты. Отрисовка использует эти четыре значения для прямоугольника.",
+                      "Добавь движущуюся цель. При касании или нажатии на неё засчитывай попадание. После попадания цель должна появиться снова через небольшую задержку.")
+              };
+              String[] genericTitles={"Основы разработки","Java","Kotlin","Android UI","Canvas и ESP","Логика Aim Assist","Отладка"};
+              String[] genericBodies={
+                  "Любой игровой инструмент начинается с понимания проекта. Проект — это папка с кодом, ресурсами и настройками сборки. Экран приложения обычно состоит из элементов интерфейса: текста, кнопок, списков и областей рисования. Сначала сделай маленький рабочий пример, а потом добавляй функции по одной.",
+                  "Переменная хранит значение. int — целое число, float — число с дробной частью, String — текст, boolean — true или false. Условие if выбирает, какой код выполнить. Метод объединяет несколько команд под одним именем. Пример: boolean enabled = false; if (enabled) { /* функция включена */ }",
+                  "Kotlin — язык для Android. val создаёт значение, которое нельзя переназначить, var — переменную, которую можно менять. Функция начинается с fun. Пример: var enabled = false; fun toggle() { enabled = !enabled }. Внутри приложения это может переключать состояние демонстрационной функции.",
+                  "Android Activity — экран приложения. View — отдельный элемент интерфейса. Button реагирует на нажатие, TextView показывает текст, EditText принимает ввод. AndroidManifest.xml описывает компоненты приложения. APK — файл, который устанавливается на Android.",
+                  "Canvas — поверхность для рисования. Paint задаёт цвет, толщину и стиль. drawRect(left, top, right, bottom, paint) рисует прямоугольник. В учебной сцене координаты берутся из объектов твоей собственной игры. Так можно изучить рамки, подписи и подсветку.",
+                  "В этом курсе Aim Assist — только учебная логика наведения внутри своей демо-игры. Сначала найди координаты центра тренировочной мишени, затем вычисли разницу между центром прицела и целью. В своей сцене можно плавно перемещать тренировочный прицел на небольшую часть этой разницы. Не подключай такую механику к чужим играм.",
+                  "Если сборка падает, открой лог и найди первую ошибку компилятора. Исправляй её прежде, чем переходить к следующим сообщениям: одна синтаксическая ошибка часто вызывает много последующих. После каждого небольшого изменения повторяй сборку."
+              };
+              String[] genericCodes={
+                  "Проект = код + ресурсы + настройки\\nСначала собери один экран.\\nПотом добавляй функции по одной.",
+                  "int score = 0;\\nboolean enabled = true;\\nif (enabled) {\\n  score = score + 1;\\n}",
+                  "var enabled = false\\nfun toggle() {\\n    enabled = !enabled\\n}",
+                  "Button button = new Button(this);\\nbutton.setText(\\"Нажми меня\\");\\nbutton.setOnClickListener(v -> {\\n  // действие\\n});",
+                  "canvas.drawRect(\\n  left, top, right, bottom, paint\\n);",
+                  "float dx = targetX - crosshairX;\\nfloat dy = targetY - crosshairY;\\n// Учебный расчёт для своей сцены.",
+                  "try {\\n  // твой код\\n} catch (Exception e) {\\n  Log.e(\\"Demo\\", \\"Ошибка\\", e);\\n}"
               };
 
               @Override public void onCreate(Bundle state) {
                   super.onCreate(state);
-                  getWindow().setStatusBarColor(BG);
-                  getWindow().setNavigationBarColor(BG);
+                  getWindow().setStatusBarColor(BG); getWindow().setNavigationBarColor(BG);
+                  prefs=getSharedPreferences("academy_v3",MODE_PRIVATE);
+                  loadCourses();
                   showPage(0);
               }
-
+              void loadCourses(){
+                  for(int i=0;i<games.length;i++){
+                      GameCourse g=games[i];
+                      g.name=prefs.getString("built_name_"+i,g.name);
+                      g.intro=prefs.getString("built_intro_"+i,g.intro);
+                      g.lesson1=prefs.getString("built_l1_"+i,g.lesson1);
+                      g.lesson2=prefs.getString("built_l2_"+i,g.lesson2);
+                      g.lesson3=prefs.getString("built_l3_"+i,g.lesson3);
+                  }
+                  try{
+                      JSONArray arr=new JSONArray(prefs.getString("custom_games","[]"));
+                      for(int i=0;i<arr.length();i++){
+                          JSONObject o=arr.getJSONObject(i);
+                          customGames.add(new GameCourse(o.optString("name"),"🎮",o.optString("intro"),o.optString("l1"),o.optString("l2"),o.optString("l3")));
+                      }
+                  }catch(Exception ignored){}
+              }
+              void saveCourses(){
+                  SharedPreferences.Editor e=prefs.edit();
+                  for(int i=0;i<games.length;i++){
+                      GameCourse g=games[i];
+                      e.putString("built_name_"+i,g.name).putString("built_intro_"+i,g.intro)
+                       .putString("built_l1_"+i,g.lesson1).putString("built_l2_"+i,g.lesson2).putString("built_l3_"+i,g.lesson3);
+                  }
+                  JSONArray arr=new JSONArray();
+                  for(GameCourse g:customGames){
+                      JSONObject o=new JSONObject();
+                      try{o.put("name",g.name);o.put("intro",g.intro);o.put("l1",g.lesson1);o.put("l2",g.lesson2);o.put("l3",g.lesson3);arr.put(o);}catch(Exception ignored){}
+                  }
+                  e.putString("custom_games",arr.toString()).apply();
+              }
               GradientDrawable shape(int color,int radius,int stroke) {
                   GradientDrawable d=new GradientDrawable(); d.setColor(color); d.setCornerRadius(radius);
-                  if(stroke>0)d.setStroke(2,RED);
-                  return d;
+                  if(stroke>0)d.setStroke(2,RED); return d;
               }
-              TextView label(String value,int size,int color,boolean bold) {
-                  TextView t=new TextView(this); t.setText(value); t.setTextSize(size); t.setTextColor(color);
+              TextView txt(String s,int size,int color,boolean bold) {
+                  TextView t=new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(color);
                   if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
                   t.setPadding(0,4,0,4); return t;
               }
-              LinearLayout vertical() { LinearLayout l=new LinearLayout(this); l.setOrientation(1); return l; }
-              LinearLayout horizontal() { LinearLayout l=new LinearLayout(this); l.setOrientation(0); l.setGravity(Gravity.CENTER_VERTICAL); return l; }
-
-              void showPage(int which) {
-                  page=which;
-                  root=vertical(); root.setBackgroundColor(BG); root.setPadding(16,14,16,10); setContentView(root);
-                  root.addView(label("CHEAT  /  ACADEMY",17,RED,true));
-                  String title=which==0?"Обучение по играм":which==1?"Обучение по разработке":"Практическая арена";
-                  root.addView(label(title,25,WHITE,true));
-                  ScrollView scroll=new ScrollView(this);
-                  body=vertical(); body.setPadding(0,4,0,18); scroll.addView(body);
-                  root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-                  nav=horizontal(); root.addView(nav);
-                  navButton("🎮 Игры",0); navButton("📚 Обучение",1); navButton("🧪 Практика",2);
-                  if(which==0) gamesPage(); else if(which==1) lessonsPage(); else practicePage();
+              LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
+              void showPage(int which){
+                  page=which; root=vertical(); root.setBackgroundColor(BG); root.setPadding(16,12,16,8); setContentView(root);
+                  root.addView(txt("CHEAT  /  ACADEMY",17,RED,true));
+                  root.addView(txt(which==0?"Обучение по играм":which==1?"Обучение по разработке":"Практика · редактор проекта",25,WHITE,true));
+                  ScrollView sc=new ScrollView(this);body=vertical();body.setPadding(0,4,0,14);sc.addView(body);
+                  root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
+                  nav=new LinearLayout(this);nav.setOrientation(0);nav.setGravity(Gravity.CENTER);nav.setPadding(0,4,0,2);root.addView(nav,new LinearLayout.LayoutParams(-1,64));
+                  navButton("🎮\\nИГРЫ",0);navButton("📚\\nОБУЧЕНИЕ",1);navButton("🧪\\nПРАКТИКА",2);
+                  if(which==0)gamesPage();else if(which==1)learningPage();else practiceEditorPage();
               }
-              void navButton(String title,int target) {
-                  Button b=new Button(this); b.setText(title); b.setAllCaps(false); b.setTextSize(11); b.setTextColor(WHITE);
-                  b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(target==page?RED:PANEL));
-                  nav.addView(b,new LinearLayout.LayoutParams(0,52,1));
+              void navButton(String title,int target){
+                  Button b=new Button(this);b.setText(title);b.setTextSize(12);b.setAllCaps(false);b.setTextColor(WHITE);
+                  b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);b.setPadding(2,0,2,0);
+                  b.setBackground(shape(target==page?RED:PANEL,12,0));
+                  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,58,1);lp.setMargins(3,0,3,0);nav.addView(b,lp);
                   b.setOnClickListener(v->showPage(target));
               }
-              void card(LinearLayout parent,String title,String desc,Runnable click) {
-                  LinearLayout c=vertical(); c.setPadding(14,12,14,12); c.setBackground(shape(PANEL,16,0));
-                  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.bottomMargin=10; parent.addView(c,lp);
-                  c.addView(label(title,17,WHITE,true)); c.addView(label(desc,13,MUTED,false));
-                  if(click!=null) { c.addView(label("ОТКРЫТЬ УРОК  →",12,RED,true)); c.setOnClickListener(v->click.run()); }
+              void card(String title,String desc,Runnable action){
+                  LinearLayout c=vertical();c.setPadding(15,13,15,13);c.setBackground(shape(PANEL,16,0));
+                  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=10;body.addView(c,lp);
+                  c.addView(txt(title,18,WHITE,true));c.addView(txt(desc,14,MUTED,false));
+                  if(action!=null){c.addView(txt("ОТКРЫТЬ  →",13,RED,true));c.setOnClickListener(v->action.run());}
               }
-              void gamesPage() {
-                  body.addView(label("Выбери игру — откроются уроки именно по ней.",14,MUTED,false));
-                  for(int i=0;i<gameNames.length;i++) {
-                      final int n=i;
-                      card(body,gameIcons[i]+"   "+gameNames[i],gameDescriptions[i],()->gameLessons(n,gameNames[n]));
+              Button actionButton(String title,Runnable action){
+                  Button b=new Button(this);b.setText(title);b.setAllCaps(false);b.setTextColor(WHITE);b.setTextSize(14);
+                  b.setBackground(shape(RED,12,0));b.setOnClickListener(v->action.run());return b;
+              }
+              void gamesPage(){
+                  body.addView(txt("Выбери игру. У каждой игры отдельная программа уроков, примеры и задания.",14,MUTED,false));
+                  for(GameCourse g:games)card(g.icon+"  "+g.name,g.intro,()->gameMenu(g));
+                  for(GameCourse g:customGames)card("🎮  "+g.name,g.intro,()->gameMenu(g));
+                  body.addView(actionButton("+ Добавить свою игру",()->editGame(null)));
+              }
+              void gameMenu(GameCourse g){
+                  showPage(0);body.removeAllViews();
+                  body.addView(txt(g.icon+"  "+g.name,23,WHITE,true));
+                  body.addView(txt("Персональный учебный план. Нажми на тему, чтобы открыть отдельный подробный урок.",14,MUTED,false));
+                  card("Урок 1. Основы и устройство",g.lesson1,()->lessonScreen(g.name+" · Основы",g.lesson1,"Сначала разберись, какие объекты есть в сцене. Запиши, какие данные нужны для визуализации."));
+                  card("Урок 2. Координаты и камера",g.lesson2,()->lessonScreen(g.name+" · Координаты",g.lesson2,"Нарисуй схему: объект в мире → камера → координаты на экране."));
+                  card("Урок 3. Практическое задание",g.lesson3,()->lessonScreen(g.name+" · Практика",g.lesson3,"Выполни задание в своей демо-сцене и проверь результат."));
+                  body.addView(actionButton("✎ Изменить обучение этой игры",()->editGame(g)));
+                  body.addView(actionButton("← Назад к играм",()->showPage(0)));
+              }
+              void editGame(GameCourse g){
+                  boolean fresh=g==null;GameCourse target=fresh?new GameCourse("","","","","",""):g;
+                  LinearLayout form=vertical();form.setPadding(8,4,8,4);
+                  EditText name=field("Название игры",target.name);EditText intro=field("Краткое описание",target.intro);
+                  EditText a=field("Урок 1: основы",target.lesson1);EditText b=field("Урок 2: координаты",target.lesson2);EditText c=field("Урок 3: задание",target.lesson3);
+                  form.addView(name);form.addView(intro);form.addView(a);form.addView(b);form.addView(c);
+                  ScrollView sv=new ScrollView(this);sv.addView(form);
+                  new AlertDialog.Builder(this).setTitle(fresh?"Добавить игру и уроки":"Редактировать курс")
+                      .setView(sv).setNegativeButton("Отмена",null).setPositiveButton("Сохранить",(d,w)->{
+                          target.name=name.getText().toString().trim();target.icon="🎮";
+                          target.intro=intro.getText().toString();target.lesson1=a.getText().toString();target.lesson2=b.getText().toString();target.lesson3=c.getText().toString();
+                          if(target.name.isEmpty())return;
+                          if(fresh)customGames.add(target);
+                          saveCourses();
+                          gameMenu(target);
+                      }).show();
+              }
+              EditText field(String hint,String value){
+                  EditText e=new EditText(this);e.setText(value);e.setHint(hint);e.setTextColor(WHITE);e.setHintTextColor(MUTED);
+                  e.setTextSize(14);e.setMinLines(2);e.setPadding(12,8,12,8);e.setBackground(shape(PANEL,10,0));
+                  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=7;e.setLayoutParams(lp);return e;
+              }
+              void lessonScreen(String title,String explanation,String task){
+                  showPage(1);body.removeAllViews();
+                  body.addView(txt(title,22,WHITE,true));
+                  body.addView(txt("ОБЪЯСНЕНИЕ",12,RED,true));
+                  body.addView(txt(explanation,16,WHITE,false));
+                  body.addView(txt("ПРОСТЫМИ СЛОВАМИ",12,RED,true));
+                  body.addView(txt("Представь, что игра — это комната. У каждого предмета есть место. Камера — это глаза игрока. Чтобы нарисовать метку на экране, программе нужно понять, где предмет находится относительно камеры.",15,MUTED,false));
+                  body.addView(txt("ТВОЁ ЗАДАНИЕ",12,RED,true));
+                  body.addView(txt(task,15,WHITE,false));
+                  body.addView(actionButton("← К урокам",()->showPage(1)));
+              }
+              void learningPage(){
+                  body.addView(txt("Выбери тему. Каждый урок открывается на отдельном экране с объяснением, примером и заданием.",14,MUTED,false));
+                  for(int i=0;i<genericTitles.length;i++){
+                      final int n=i;card((i==0?"🧩 ":i==1?"☕ ":i==2?"🟣 ":i==3?"📱 ":i==4?"🟥 ":i==5?"🎯 ":"⚙️ ")+genericTitles[i],
+                          genericBodies[i],()->lessonScreen(genericTitles[n],genericBodies[n],"Измени пример, запусти собственный проект и проверь, что получилось."));
                   }
-                  for(String name:customGames) card(body,"🎮   "+name,"Твоя добавленная игра. Здесь доступны общие уроки по анализу игровых объектов и интерфейса.",()->gameLessons(3,name));
-                  Button add=new Button(this); add.setText("+ Добавить свою игру"); add.setAllCaps(false); add.setTextColor(WHITE);
-                  add.setBackgroundTintList(android.content.res.ColorStateList.valueOf(RED)); body.addView(add);
-                  add.setOnClickListener(v->{
-                      EditText input=new EditText(this); input.setSingleLine(true); input.setHint("Название игры");
-                      new AlertDialog.Builder(this).setTitle("Добавить игру").setView(input)
-                          .setNegativeButton("Отмена",null).setPositiveButton("Добавить",(d,w)->{
-                              String name=input.getText().toString().trim();
-                              if(!name.isEmpty()){customGames.add(name);showPage(0);}
-                          }).show();
-                  });
+                  card("🗂 Дополнительные материалы","План обучения: основы → язык программирования → интерфейс → игровая сцена → визуализация → тестирование.",()->lessonScreen("План обучения","Не пытайся написать большой проект за один раз. Сначала сделай один экран, затем одну функцию. После этого объедини их и проверь работу.","Сделай список из трёх маленьких задач для своего проекта."));
               }
-              void gameLessons(int index,String name) {
-                  showPage(0); body.removeAllViews();
-                  body.addView(label("УРОКИ: "+name.toUpperCase(Locale.ROOT),18,RED,true));
-                  card(body,"1. Как устроена игра","Разберём сцену, объекты и сущности простыми словами.",()->lesson("Как устроена игра","Игра состоит из сцены (место, где всё происходит), объектов (стены, коробки, предметы) и сущностей (например, персонаж). Чтобы сделать визуализацию, сначала нужно получить данные об объекте из своего проекта."));
-                  card(body,"2. Координаты и экран","Как понять, где объект находится в игровом мире и на экране.",()->lesson("Координаты и экран","У объекта обычно есть координаты X, Y и Z. Камера преобразует положение объекта в положение на экране. Если объект далеко или за стеной, его положение на экране зависит от камеры и правил отрисовки."));
-                  card(body,"3. ESP в тестовой сцене","Учимся рисовать рамки вокруг объектов, созданных тобой.",()->lesson("ESP в своей сцене","ESP в этом курсе — учебная визуализация. Твоя тестовая игра передаёт координаты своих объектов учебному экрану. Затем экран рисует рамку вокруг выбранного объекта. Это не подключается к настоящей игре."));
-                  card(body,"4. Практическое задание","Проверь рамки на демо-арене.",()->showPage(2));
+              void practiceEditorPage(){
+                  body.addView(txt("Файл практики: practice.java",17,WHITE,true));
+                  body.addView(txt("Здесь ты меняешь параметры учебной демо-сцены. Это учебный редактор настроек, а не компилятор Java. Поддерживаются строки ниже: espEnabled, aimAssistEnabled, showThroughWalls и showBoxes.",14,MUTED,false));
+                  EditText editor=new EditText(this);editor.setText(practiceCode);editor.setTextColor(Color.rgb(255,205,205));editor.setHintTextColor(MUTED);
+                  editor.setTypeface(Typeface.MONOSPACE);editor.setTextSize(13);editor.setGravity(Gravity.TOP|Gravity.LEFT);
+                  editor.setMinLines(8);editor.setPadding(12,12,12,12);editor.setBackground(shape(Color.rgb(24,22,27),12,1));
+                  body.addView(editor,new LinearLayout.LayoutParams(-1,-2));
+                  body.addView(txt("Пример: поставь espEnabled = true, чтобы показать рамки. aimAssistEnabled = true включает только демонстрационный магнитный маркер в этой тренировке.",13,MUTED,false));
+                  body.addView(actionButton("СОХРАНИТЬ ФАЙЛ",()->{practiceCode=editor.getText().toString();Toast.makeText(this,"Файл practice.java сохранён в текущем сеансе",Toast.LENGTH_SHORT).show();}));
+                  body.addView(actionButton("▶  СОХРАНИТЬ И ЗАПУСТИТЬ ТРЕНИРОВКУ",()->{
+                      practiceCode=editor.getText().toString();
+                      if(!practiceCode.contains("boolean espEnabled")||!practiceCode.contains("boolean aimAssistEnabled")){
+                          Toast.makeText(this,"Проверь строки espEnabled и aimAssistEnabled",Toast.LENGTH_LONG).show();return;
+                      }
+                      practiceRunning=true;showGame();
+                  }));
+                  card("Как устроено управление","1. Меняй true на false или обратно. 2. Сохрани файл. 3. Запусти арену. 4. Проверь, как код изменил тренировочную сцену.",null);
               }
-              void lessonsPage() {
-                  body.addView(label("Уроки объясняются простым языком. Все материалы встроены и доступны офлайн.",14,MUTED,false));
-                  card(body,"🧩 Основы чит-меню","Что такое переключатель, настройка и визуальная функция.",()->lesson("Основы меню","Меню — это экран с кнопками. Переключатель включает или выключает функцию. Например, Demo Box ON показывает рамки в твоей тестовой сцене, а OFF скрывает их."));
-                  card(body,"☕ Java с нуля","Переменные, условия, функции и обработчики кнопок.",()->lesson("Java с нуля","Переменная — именованное место для значения. boolean хранит true или false. Условие if проверяет значение. Метод — блок кода, который можно вызвать по имени. Эти основы нужны, чтобы управлять кнопками и состоянием функций."));
-                  card(body,"🟣 Kotlin с нуля","Переменные val и var, функции и простые условия.",()->lesson("Kotlin с нуля","val — значение, которое нельзя переназначить. var — значение, которое можно менять. Функция начинается с fun. Пример: var enabled = false. Чтобы переключить: enabled = !enabled."));
-                  card(body,"📦 Android-приложения","Экраны, кнопки, разрешения и сборка APK.",()->lesson("Android-приложения","Activity — экран приложения. View — элемент интерфейса, например кнопка или текст. Manifest описывает приложение и его экраны. APK — установочный файл Android-приложения."));
-                  card(body,"🟥 ESP и отрисовка","Canvas, прямоугольники и координаты в собственной игре.",()->lesson("ESP и отрисовка","Canvas — поверхность, на которой приложение рисует. Paint задаёт цвет и стиль. drawRect(left, top, right, bottom, paint) рисует прямоугольник. Координаты для рамки должны приходить из твоей собственной тестовой сцены."));
-                  card(body,"⚙️ Отладка","Как искать ошибки и проверять работу функций.",()->lesson("Отладка","Если приложение не собирается, сначала найди первую ошибку в логе. Исправляй её и запускай сборку снова. Не пытайся исправлять сразу десятки последующих ошибок: многие из них могут быть следствием первой."));
+              boolean codeValue(String key,boolean fallback){
+                  try{
+                      java.util.regex.Matcher m=java.util.regex.Pattern.compile(key+"\\s*=\\s*(true|false)").matcher(practiceCode);
+                      return m.find()?Boolean.parseBoolean(m.group(1)):fallback;
+                  }catch(Exception e){return fallback;}
               }
-              void lesson(String title,String explanation) {
-                  new AlertDialog.Builder(this).setTitle(title).setMessage(explanation)
-                      .setPositiveButton("Понятно",null).show();
+              void showGame(){
+                  showPage(2);body.removeAllViews();
+                  body.addView(txt("3D-ТРЕНИРОВОЧНАЯ АРЕНА",18,WHITE,true));
+                  body.addView(txt("Нажми по боту, чтобы выстрелить. После попадания он возродится через 2 секунды.",13,MUTED,false));
+                  GameView game=new GameView(this);
+                  LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(-1,0,1);gp.bottomMargin=8;body.addView(game,gp);
+                  TextView score=txt("ПОПАДАНИЯ: 0",15,GREEN,true);body.addView(score);
+                  game.scoreView=score;
+                  LinearLayout controls=new LinearLayout(this);controls.setOrientation(0);
+                  Button fire=new Button(this);fire.setText("ОГОНЬ");fire.setTextColor(WHITE);fire.setAllCaps(false);fire.setBackground(shape(RED,12,0));
+                  Button edit=new Button(this);edit.setText("РЕДАКТОР КОДА");edit.setTextColor(WHITE);edit.setAllCaps(false);edit.setBackground(shape(PANEL,12,0));
+                  controls.addView(fire,new LinearLayout.LayoutParams(0,58,1));controls.addView(edit,new LinearLayout.LayoutParams(0,58,1));body.addView(controls);
+                  fire.setOnClickListener(v->game.shoot());game.setOnTouchListener((v,e)->{if(e.getAction()==MotionEvent.ACTION_UP){game.shootAt(e.getX(),e.getY());return true;}return true;});
+                  edit.setOnClickListener(v->{practiceRunning=false;showPage(2);});
+                  game.start();
               }
-              void practicePage() {
-                  body.addView(label("Тестовая мини-игра",18,WHITE,true));
-                  body.addView(label("Смотри на арену. Красный бот двигается влево и вправо. Коробки и стена — учебные объекты. Включай рамки и проверяй, как они отображаются.",13,MUTED,false));
-                  ArenaView arena=new ArenaView(this);
-                  LinearLayout.LayoutParams arenaParams=new LinearLayout.LayoutParams(-1,430); arenaParams.bottomMargin=10; body.addView(arena,arenaParams);
-                  CheckBox esp=new CheckBox(this); esp.setText("ESP Box — показать рамки"); esp.setTextColor(WHITE); esp.setButtonTintList(android.content.res.ColorStateList.valueOf(RED)); body.addView(esp);
-                  CheckBox through=new CheckBox(this); through.setText("Показывать рамки за стеной (демо)"); through.setTextColor(WHITE); through.setButtonTintList(android.content.res.ColorStateList.valueOf(RED)); body.addView(through);
-                  CheckBox boxes=new CheckBox(this); boxes.setText("Показывать коробки"); boxes.setChecked(true); boxes.setTextColor(WHITE); boxes.setButtonTintList(android.content.res.ColorStateList.valueOf(RED)); body.addView(boxes);
-                  esp.setOnCheckedChangeListener((b,c)->{arena.esp=c;arena.invalidate();});
-                  through.setOnCheckedChangeListener((b,c)->{arena.through=c;arena.invalidate();});
-                  boxes.setOnCheckedChangeListener((b,c)->{arena.showBoxes=c;arena.invalidate();});
-                  card(body,"Задание 1: включи ESP Box","Найди красную рамку вокруг бота. Выключи ESP и сравни результат.",null);
-                  card(body,"Задание 2: проверь стену","Включи показ рамок за стеной. Обрати внимание: рамка остаётся видимой даже когда бот находится за препятствием.",null);
-                  card(body,"Задание 3: коробки","Выключи и снова включи отображение коробок. Так ты проверишь, что визуализация работает не только для персонажа.",null);
-              }
-
-              class ArenaView extends View {
-                  Paint p=new Paint(3); float botX=70; float direction=1; long last=System.currentTimeMillis();
-                  boolean esp=false,through=false,showBoxes=true;
-                  ArenaView(Activity c){super(c);setBackground(shape(Color.rgb(22,25,29),14,0));}
-                  void rect(Canvas c,float l,float t,float r,float b,int color,boolean stroke,float width){
-                      p.setColor(color);p.setStyle(stroke?Paint.Style.STROKE:Paint.Style.FILL);p.setStrokeWidth(width);c.drawRect(l,t,r,b,p);p.setStyle(Paint.Style.FILL);
-                  }
+              class GameView extends View{
+                  Paint p=new Paint(3);float botX=.5f,dir=1,botY=.53f;boolean alive=true;long respawnAt=0,last=System.currentTimeMillis();
+                  int score=0;TextView scoreView;boolean esp,aim,through,boxes;
+                  GameView(Activity a){super(a);esp=codeValue("espEnabled",false);aim=codeValue("aimAssistEnabled",false);through=codeValue("showThroughWalls",false);boxes=codeValue("showBoxes",true);setBackgroundColor(Color.rgb(18,22,27));}
+                  void fill(Canvas c,int color,float...xy){p.setColor(color);p.setStyle(Paint.Style.FILL);Path path=new Path();path.moveTo(xy[0],xy[1]);for(int i=2;i<xy.length;i+=2)path.lineTo(xy[i],xy[i+1]);path.close();c.drawPath(path,p);}
+                  void line(Canvas c,int color,float width,float x1,float y1,float x2,float y2){p.setColor(color);p.setStrokeWidth(width);p.setStyle(Paint.Style.STROKE);c.drawLine(x1,y1,x2,y2,p);p.setStyle(Paint.Style.FILL);}
+                  void box(Canvas c,float l,float t,float r,float b,int color){p.setColor(color);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);c.drawRect(l,t,r,b,p);p.setStyle(Paint.Style.FILL);}
                   @Override protected void onDraw(Canvas c){
-                      super.onDraw(c); float w=getWidth(), h=getHeight();
-                      p.setColor(Color.rgb(45,52,57));p.setStrokeWidth(2);
-                      for(int x=0;x<w;x+=48)c.drawLine(x,0,x,h,p);
-                      for(int y=0;y<h;y+=48)c.drawLine(0,y,w,y,p);
-                      long now=System.currentTimeMillis(); float dt=Math.min(0.05f,(now-last)/1000f);last=now;
-                      botX+=direction*95*dt;if(botX>w-75)direction=-1;if(botX<35)direction=1;
-                      float wallL=w*0.48f, wallR=w*0.57f;
-                      if(showBoxes){
-                          rect(c,35,h-110,100,h-45,Color.rgb(150,105,65),false,1);
-                          rect(c,35,h-110,100,h-45,Color.rgb(220,180,130),true,3);
-                          rect(c,w-105,h-95,w-45,h-45,Color.rgb(150,105,65),false,1);
-                          rect(c,w-105,h-95,w-45,h-45,Color.rgb(220,180,130),true,3);
+                      super.onDraw(c);float w=getWidth(),h=getHeight();long now=System.currentTimeMillis();float dt=Math.min(.05f,(now-last)/1000f);last=now;
+                      c.drawColor(Color.rgb(18,22,27));
+                      // Perspective floor and side walls create a simple 3D-style arena.
+                      fill(c,Color.rgb(40,48,55),0,h*.50f,w,h*.50f,w,h,0,h);
+                      fill(c,Color.rgb(54,62,70),0,0,w*.18f,h*.16f,w*.18f,h*.62f,0,h*.50f);
+                      fill(c,Color.rgb(54,62,70),w,0,w*.82f,h*.16f,w*.82f,h*.62f,w,h*.50f);
+                      line(c,Color.rgb(95,105,115),2,w*.18f,h*.16f,w*.82f,h*.16f);
+                      for(int i=0;i<7;i++){float yy=h*.53f+i*i*h*.009f;line(c,Color.rgb(68,78,88),1,0,yy,w,yy);}
+                      for(int i=0;i<8;i++){float xx=w*i/7f;line(c,Color.rgb(68,78,88),1,w*.5f+(xx-w*.5f)*.12f,h*.5f,xx,h);}
+                      if(boxes){
+                          fill(c,Color.rgb(139,91,54),w*.13f,h*.60f,w*.28f,h*.60f,w*.28f,h*.77f,w*.13f,h*.77f);
+                          fill(c,Color.rgb(175,119,74),w*.13f,h*.60f,w*.19f,h*.54f,w*.34f,h*.54f,w*.28f,h*.60f);
+                          fill(c,Color.rgb(105,67,42),w*.28f,h*.60f,w*.34f,h*.54f,w*.34f,h*.71f,w*.28f,h*.77f);
                       }
-                      float bx=botX, top=h-175, bottom=h-65;
-                      boolean hidden=bx+28>wallL&&bx<wallR;
-                      // Draw the demo bot first, then the wall in front of it.
-                      rect(c,bx,top,bx+42,bottom,Color.rgb(210,55,65),false,1);
-                      p.setColor(Color.rgb(255,190,170));c.drawCircle(bx+21,top-13,14,p);
-                      rect(c,wallL,h-205,wallR,h-40,Color.rgb(95,101,111),false,1);
-                      rect(c,wallL,h-205,wallR,h-40,Color.rgb(155,160,170),true,3);
-                      if(esp){
-                          int ec=Color.rgb(255,45,65);
-                          if(hidden && through){
-                              rect(c,bx-7,top-32,bx+49,bottom+7,ec,true,4);
-                              p.setTextSize(23);p.setTypeface(Typeface.DEFAULT_BOLD);p.setColor(ec);c.drawText("BOT",bx-4,top-39,p);
-                          } else if(!hidden) {
-                              rect(c,bx-7,top-32,bx+49,bottom+7,ec,true,4);
-                              p.setTextSize(23);p.setTypeface(Typeface.DEFAULT_BOLD);p.setColor(ec);c.drawText("BOT",bx-4,top-39,p);
-                          }
-                          if(showBoxes){
-                              rect(c,28,h-118,107,h-38,Color.rgb(255,75,80),true,3);
-                              rect(c,w-112,h-103,w-38,h-38,Color.rgb(255,75,80),true,3);
-                          }
-                      }
-                      p.setStyle(Paint.Style.FILL);p.setColor(WHITE);p.setTextSize(13);p.setTypeface(Typeface.DEFAULT_BOLD);
-                      c.drawText("ДЕМО-АРЕНА · БОТ ДВИГАЕТСЯ",12,22,p);
+                      if(alive){
+                          botX+=dir*dt*.23f;if(botX>.83f){botX=.83f;dir=-1;}if(botX<.17f){botX=.17f;dir=1;}
+                          float x=botX*w,y=botY*h,scale=.65f+botY*.45f;
+                          float bw=36*scale,bh=72*scale;
+                          // Bot body is drawn before the wall to demonstrate occlusion.
+                          p.setColor(Color.rgb(205,55,65));c.drawRoundRect(x-bw/2,y-bh/2,x+bw/2,y+bh/2,8,8,p);
+                          p.setColor(Color.rgb(238,185,155));c.drawCircle(x,y-bh/2-12*scale,12*scale,p);
+                          // A foreground barrier hides the bot unless x-ray demo is enabled.
+                          float wallL=w*.43f,wallR=w*.57f;
+                          fill(c,Color.rgb(90,100,110),wallL,h*.54f,wallR,h*.54f,wallR,h*.70f,wallL,h*.70f);
+                          line(c,Color.rgb(155,165,175),3,wallL,h*.54f,wallR,h*.54f);
+                          boolean behind=x>wallL&&x<wallR;
+                          if(esp&&(!behind||through)){box(c,x-bw*.7f,y-bh*.85f,x+bw*.7f,y+bh*.7f,RED);p.setColor(RED);p.setTextSize(16);c.drawText("BOT",x-18,y-bh*.95f,p);}
+                          if(aim){p.setColor(GREEN);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);c.drawCircle(x,y,18,p);p.setStyle(Paint.Style.FILL);line(c,GREEN,2,w/2,h*.88f,x,y);}
+                      }else if(System.currentTimeMillis()>=respawnAt){alive=true;botX=.5f;botY=.53f;}
+                      // Player crosshair.
+                      float cx=w/2,cy=h*.88f;line(c,WHITE,2,cx-15,cy,cx+15,cy);line(c,WHITE,2,cx,cy-15,cx,cy+15);
+                      if(!alive){p.setColor(GREEN);p.setTextSize(22);p.setTypeface(Typeface.DEFAULT_BOLD);c.drawText("ПОПАДАНИЕ!",w*.31f,h*.40f,p);}
                       postInvalidateDelayed(30);
                   }
+                  void shoot(){
+                      if(!alive)return;
+                      float targetX=getWidth()/2f, targetY=getHeight()*.53f;
+                      if(aim) targetX += (botX*getWidth()-targetX)*.65f;
+                      shootAt(targetX,targetY);
+                  }
+                  void shootAt(float x,float y){
+                      if(!alive)return;float bx=botX*getWidth(),by=botY*getHeight();
+                      float tolerance=aim?105:58;
+                      if(Math.abs(x-bx)<tolerance&&Math.abs(y-by)<tolerance+55){
+                          alive=false;score++;if(scoreView!=null)scoreView.setText("ПОПАДАНИЯ: "+score);
+                          respawnAt=System.currentTimeMillis()+2000;invalidate();
+                      }else Toast.makeText(MainActivity.this,"Мимо! Попробуй ещё раз.",Toast.LENGTH_SHORT).show();
+                  }
+                  void start(){postInvalidate();}
               }
           }
           EOF
@@ -254,5 +377,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Cheat-Academy-APK-v2
+          name: Cheat-Academy-APK-v3
           path: app/build/outputs/apk/debug/app-debug.apk
