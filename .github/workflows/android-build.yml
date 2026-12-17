@@ -91,19 +91,19 @@ jobs:
               }
               final Lesson[] lessons = {
                   new Lesson("Как устроено Android-приложение","БАЗА","Android-приложение состоит из Activity, ресурсов и манифеста. Activity отвечает за экран, AndroidManifest.xml описывает компоненты приложения. Начинай с маленького собственного проекта.",
-                      "public class MainActivity extends Activity {\\n  @Override\\n  protected void onCreate(Bundle state) {\\n    super.onCreate(state);\\n    setContentView(R.layout.activity_main);\\n  }\\n}"),
+                      "public class MainActivity extends Activity {\n  @Override\n  protected void onCreate(Bundle state) {\n    super.onCreate(state);\n    setContentView(R.layout.activity_main);\n  }\n}"),
                   new Lesson("Java: переменные и условия","JAVA","Переменные хранят данные. Условие if позволяет выполнить код только при нужном значении. Это основа логики переключателей меню.",
-                      "boolean espEnabled = false;\\n\\nif (espEnabled) {\\n  // показать тестовую рамку\\n} else {\\n  // скрыть тестовую рамку\\n}"),
+                      "boolean espEnabled = false;\n\nif (espEnabled) {\n  // показать тестовую рамку\n} else {\n  // скрыть тестовую рамку\n}"),
                   new Lesson("Kotlin: простая логика","KOTLIN","Kotlin — современный язык для Android. val — неизменяемая переменная, var — изменяемая. Функции объявляются через fun.",
-                      "var enabled = false\\n\\nfun toggleFeature() {\\n    enabled = !enabled\\n}"),
+                      "var enabled = false\n\nfun toggleFeature() {\n    enabled = !enabled\n}"),
                   new Lesson("Создание Mod Menu","UI","Сначала создай обычное меню внутри собственного приложения. Переключатели должны менять состояние твоего тестового проекта. Не внедряй код в чужие процессы и не обходи защиту игр.",
-                      "val switch = Switch(this)\\nswitch.text = \\"Demo ESP\\"\\nswitch.setOnCheckedChangeListener { _, checked ->\\n    demoOverlayEnabled = checked\\n}"),
+                      "val switch = Switch(this)\nswitch.text = \"Demo ESP\"\nswitch.setOnCheckedChangeListener { _, checked ->\n    demoOverlayEnabled = checked\n}"),
                   new Lesson("ESP в собственной тестовой игре","ГРАФИКА","Безопасный способ изучить ESP — нарисовать рамки вокруг объектов, которые принадлежат твоей тестовой сцене. Получи координаты объекта из своей игры, переведи их в экранные координаты и нарисуй прямоугольник поверх собственного Canvas.",
-                      "canvas.drawRect(left, top, right, bottom, paint)\\n// Координаты вычисляет твоя тестовая игра."),
+                      "canvas.drawRect(left, top, right, bottom, paint)\n// Координаты вычисляет твоя тестовая игра."),
                   new Lesson("Практика: переключатель","ПРАКТИКА","Задание: добавь переключатель Demo Overlay. При включении меняй текст статуса на «Включено», при выключении — на «Выключено». Храни состояние только внутри своего приложения.",
-                      "statusText.setText(enabled ? \\"Включено\\" : \\"Выключено\\");"),
+                      "statusText.setText(enabled ? \"Включено\" : \"Выключено\");"),
                   new Lesson("Отладка и безопасность","ВАЖНО","Проверяй приложение на своём устройстве и в собственной тестовой игре. Используй логи Android, обрабатывай ошибки и не запрашивай лишние разрешения. Этот курс не обучает краже аккаунтов, скрытому наблюдению или обходу античита.",
-                      "try {\\n  // код твоего тестового приложения\\n} catch (Exception e) {\\n  Log.e(\\"Demo\\", \\"Ошибка\\", e);\\n}")
+                      "try {\n  // код твоего тестового приложения\n} catch (Exception e) {\n  Log.e(\"Demo\", \"Ошибка\", e);\n}")
               };
 
               @Override public void onCreate(Bundle b) {
